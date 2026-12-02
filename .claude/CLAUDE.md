@@ -126,7 +126,14 @@ On the office network (gateway `192.168.4.1`), every plain DNS query is intercep
 
 ## Billing rate
 
-Michael's hourly rate is **$125/hr** (confirmed 2026-11-02). Use it when estimating or quoting client work, and show quotes as hours × $125 unless he gives a fixed price.
+Michael's hourly rate is **$125/hr** (confirmed 2026-11-02). Use it when estimating or quoting client work. He sometimes sets a lower rate for one client or project (Jupiter Entertainment's Locations Database was priced at $100/hr in 2026-12); use that rate only for that quote.
+
+**Quotes are flat rates, not hourly estimates** (confirmed 2026-12-02). Each phase or feature gets a flat rate that covers work up to an estimated number of hours, stated as "$8,500 flat rate (covers up to 85 hours)".
+- **Price:** the flat rate already has Michael's likely overages factored in, so the full amount is due however much time the work actually takes.
+- **Overages:** if the work goes past the estimated hours, Michael says so before going over, and the extra time is billed at $125/hr, even when the flat rate was priced at a lower rate.
+- **Breakdown:** give one total per phase, not hours per line item, because per-item estimates are unreliable when Michael and Claude work together. For add-ons priced separately, show each one's estimated time next to its flat rate, so it's clear when overage starts.
+- **Payment terms:** 50% to start and the balance on completion, per phase or add-on.
+- **Hourly rate:** don't show the base hourly rate next to the flat rate; it invites people to compare it with the overage rate.
 
 ## Company name
 
