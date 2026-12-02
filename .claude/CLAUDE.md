@@ -138,3 +138,7 @@ Michael's hourly rate is **$125/hr** (confirmed 2026-11-02). Use it when estimat
 ## Company name
 
 Michael's company is **Wenmark Digital Solutions LLC**. Use the full name with "LLC" on contracts, invoices and anything legal or formal; "Wenmark Digital Solutions" is fine everywhere else, such as quote headers, proposals and emails. Spell it "Wenmark", with a lowercase m: never "WenMark", even though the domain `wenmarkdigital.com` might suggest camel case. Don't shorten it to "Wenmark Digital" unless Michael does. (The 2026-11-12 Jupiter Entertainment quote draft first said "WenMark Digital" because the name wasn't written down here.)
+
+## File names: underscores between parts, dashes within them
+
+Don't put spaces in file names Claude creates for Michael, especially documents meant for clients such as quotes, PDFs and exports. Use **underscores to separate the parts** of a name and **dashes between words that belong together** within a part, for example `Jupiter-Entertainment_Locations-Database-Quote_Wenmark-Digital-Solutions.pdf` (client, document, company). Dates are one part, written with dashes (`2026-12-02`). Follow a project's own naming convention where it already has one, and don't rename existing files unless asked. (Confirmed 2026-12-02.)
