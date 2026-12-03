@@ -433,6 +433,37 @@ prune_logs() {
   return 0
 }
 
+# One line per `-r` run, so every half hour via the LaunchAgent, saying how
+# much memory the Mini has and what the servers and their sessions are using.
+# Added 2026-12-02 to answer whether memory is ever tight enough to need
+# managing, before building anything that manages it. Tab-separated:
+#   time  free%  swap_used_MB  compressor_MB  servers  server_MB  sessions  session_MB
+# Kept to the last ~90 days (4320 runs).
+MEMORY_LOG="$RC_LOG_DIR/memory.log"
+record_memory() {
+  local free swap comp page servers=0 smb=0 sessions=0 xmb=0 pid kid rss
+  free=$(memory_pressure -Q 2>/dev/null | sed -n 's/.*percentage: \([0-9]*\)%.*/\1/p')
+  swap=$(sysctl -n vm.swapusage 2>/dev/null | sed -n 's/.*used = \([0-9.]*\)M.*/\1/p')
+  page=$(sysctl -n hw.pagesize 2>/dev/null || echo 16384)
+  comp=$(vm_stat 2>/dev/null | awk -v p="$page" '/occupied by compressor/ { gsub(/\./, "", $NF); printf "%d", $NF * p / 1048576 }')
+  for pid in $(rc_servers | awk '{print $1}'); do
+    servers=$((servers + 1))
+    rss=$(ps -p "$pid" -o rss= 2>/dev/null | tr -d ' '); smb=$((smb + ${rss:-0}))
+    # A server's direct children are the sessions it hosts.
+    for kid in $(pgrep -P "$pid" 2>/dev/null); do
+      rss=$(ps -p "$kid" -o rss= 2>/dev/null | tr -d ' ') || continue
+      sessions=$((sessions + 1)); xmb=$((xmb + ${rss:-0}))
+    done
+  done
+  mkdir -p "$RC_LOG_DIR" || return 0
+  printf '%s\t%s\t%.0f\t%s\t%d\t%d\t%d\t%d\n' "$(date '+%Y-%m-%d %H:%M')" "${free:-?}" "${swap:-0}" \
+    "${comp:-?}" "$servers" $((smb / 1024)) "$sessions" $((xmb / 1024)) >> "$MEMORY_LOG"
+  if [ "$(wc -l < "$MEMORY_LOG")" -gt 4500 ]; then
+    tail -n 4320 "$MEMORY_LOG" > "$MEMORY_LOG.tmp" && mv "$MEMORY_LOG.tmp" "$MEMORY_LOG"
+  fi
+  return 0
+}
+
 # A server's label in `proj -l`: running is not the same as working.
 rc_mark() { # rc_mark <name>
   rc_running "$1" || return 0
@@ -487,8 +518,9 @@ case "${1:-}" in
   -r|--resident)
     # Starting servers while logged out only produces servers that exit at
     # once, every half hour when the LaunchAgent runs this. Pruning comes
-    # first, because it needs no login.
+    # first, because it needs no login, and so is the memory reading.
     prune_logs
+    record_memory
     record_login
     logged_in || { login_help; exit 1; }
     bring_up_residents
