@@ -143,6 +143,12 @@ Michael's hourly rate is **$125/hr** (confirmed 2026-11-02). Use it when estimat
 
 Michael's company is **Wenmark Digital Solutions LLC**. Use the full name with "LLC" on contracts, invoices and anything legal or formal; "Wenmark Digital Solutions" is fine everywhere else, such as quote headers, proposals and emails. Spell it "Wenmark", with a lowercase m: never "WenMark", even though the domain `wenmarkdigital.com` might suggest camel case. Don't shorten it to "Wenmark Digital" unless Michael does. (The 2026-11-12 Jupiter Entertainment quote draft first said "WenMark Digital" because the name wasn't written down here.)
 
+## Deliveries to Downloads: one folder per project
+
+When copying files to Michael's `~/Downloads` (usually `scp` from the Mini to `mwender@macbook-pro:Downloads/`), put everything for a project in **one top-level folder named after the project's repository** (`reca-curriculum/`, `motion-graphics-producer/`), with each delivery or round of test files as a subfolder inside it (`reca-curriculum/Grade-3_Geography_Africa-Map-Set_2026-12-05/`). Never drop loose files or a new top-level folder per delivery into `~/Downloads` itself. A single file still goes in a subfolder of the project's folder. (Michael's rule, 2026-12-05, after one session added two folders and two loose files to the top level while checking test files.)
+
+**How to apply:** `ssh mwender@macbook-pro 'mkdir -p ~/Downloads/<repo>'`, then `scp -r <delivery-dir> mwender@macbook-pro:Downloads/<repo>/`. Tell Michael the path. Don't move or tidy anything else in his Downloads unasked.
+
 ## File names: underscores between parts, dashes within them
 
 Don't put spaces in file names Claude creates for Michael, especially documents meant for clients such as quotes, PDFs and exports. Use **underscores to separate the parts** of a name and **dashes between words that belong together** within a part, for example `Jupiter-Entertainment_Locations-Database-Quote_Wenmark-Digital-Solutions.pdf` (client, document, company). Dates are one part, written with dashes (`2026-12-02`). Follow a project's own naming convention where it already has one, and don't rename existing files unless asked. (Confirmed 2026-12-02.)
