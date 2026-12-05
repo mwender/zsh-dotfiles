@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+#
+# xread — print an X (Twitter) post as Markdown, so an agent can read a link.
+#
+#   xread https://x.com/<user>/status/<id>     the post, its quoted post, and
+#                                              any X Article either one carries
+#   xread <id>                                 the same, by numeric ID
+#   xread --json <url>                         the raw API response instead
+#
+# x.com serves nothing useful without a login, so this goes through FxTwitter
+# (api.fxtwitter.com), a free public mirror: no account, no key. It returns one
+# post at a time. Threads beyond the quoted post, protected accounts and video
+# content don't come through; for those, open the post in a logged-in browser.
+#
+# An X Article arrives as Draft.js blocks: text blocks, plus "atomic" blocks
+# whose entityRanges point at entityMap entries by their "key" field (not by
+# list position). Code blocks are MARKDOWN entities, embeds are TWEET entities,
+# and inline links are LINK entities on ordinary blocks.
+
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+
+API = "https://api.fxtwitter.com"
+PREFIX = {
+    "ordered-list-item": "1. ",
+    "unordered-list-item": "- ",
+    "header-one": "# ",
+    "header-two": "## ",
+    "header-three": "### ",
+    "blockquote": "> ",
+}
+
+
+def parse(arg):
+    if arg.isdigit():
+        return "i", arg
+    m = re.search(r"(?:x|twitter|fixupx|fxtwitter|vxtwitter)\.com/([^/?#]+)/status(?:es)?/(\d+)", arg)
+    if not m:
+        sys.exit(f"xread: not an X post URL or ID: {arg}")
+    return m.group(1), m.group(2)
+
+
+def fetch(user, pid):
+    req = urllib.request.Request(f"{API}/{user}/status/{pid}", headers={"User-Agent": "xread/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"xread: FxTwitter returned HTTP {e.code} for {user}/status/{pid}")
+    except urllib.error.URLError as e:
+        sys.exit(f"xread: could not reach FxTwitter: {e.reason}")
+
+
+def article_md(a):
+    content = a.get("content", {})
+    entities = {str(e["key"]): e["value"] for e in content.get("entityMap", [])}
+    out = [f"# {a.get('title', '(untitled article)')}"]
+    for b in content.get("blocks", []):
+        ents = [entities.get(str(r["key"]), {}) for r in b.get("entityRanges", [])]
+        if b["type"] == "atomic":
+            for e in ents:
+                kind, data = e.get("type"), e.get("data", {})
+                if kind == "MARKDOWN":
+                    out.append(data.get("markdown", ""))
+                elif kind == "MEDIA":
+                    out.append("[video or image]")
+                elif kind == "TWEET":
+                    out.append(f"[embedded post: https://x.com/i/status/{data.get('tweetId')}]")
+                elif kind == "DIVIDER":
+                    out.append("---")
+                else:
+                    out.append(f"[{kind}]")
+            continue
+        line = PREFIX.get(b["type"], "") + b["text"]
+        urls = [e["data"]["url"] for e in ents if e.get("type") == "LINK" and e.get("data", {}).get("url")]
+        if urls:
+            line += "  <" + " ".join(urls) + ">"
+        out.append(line)
+    return "\n\n".join(out)
+
+
+def post_md(label, p):
+    a = p.get("author", {})
+    lines = [
+        f"## {label}: {a.get('name', '')} (@{a.get('screen_name', '')})",
+        f"{p.get('url')} · {p.get('created_at')} · {p.get('likes', 0)} likes · {p.get('views') or '?'} views",
+        "",
+        p.get("text", ""),
+    ]
+    media = (p.get("media") or {}).get("all") or []
+    if media:
+        lines += ["", "Media:"] + [f"- {m.get('type')}: {m.get('url')}" for m in media]
+    if p.get("replying_to_status"):
+        lines += ["", f"(In reply to https://x.com/{p.get('replying_to')}/status/{p['replying_to_status']})"]
+    if p.get("article"):
+        lines += ["", article_md(p["article"])]
+    return "\n".join(lines)
+
+
+def main(argv):
+    raw = "--json" in argv
+    args = [a for a in argv if a != "--json"]
+    if len(args) != 1 or args[0] in ("-h", "--help"):
+        sys.exit("usage: xread [--json] <x.com post URL or ID>")
+    data = fetch(*parse(args[0]))
+    if raw:
+        print(json.dumps(data, indent=2))
+        return
+    t = data.get("tweet")
+    if not t:
+        sys.exit(f"xread: no post returned ({data.get('code')} {data.get('message')})")
+    print(post_md("Post", t))
+    if t.get("quote"):
+        print("\n\n" + post_md("Quoted post", t["quote"]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
