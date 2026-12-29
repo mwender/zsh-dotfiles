@@ -41,6 +41,10 @@
 # hoperedefined.org claude` works from anywhere -- but only on the exact name,
 # never a partial one.
 #
+# Sessions get no browser unless the project is listed, one name per line, in
+# ~/.config/proj/chrome. A listed project's server starts with --chrome, so its
+# sessions can drive this Mac's Chrome, with whatever it is signed in to.
+#
 # Set PROJ_NO_REMOTE_CONTROL=1 to get the old behaviour instead: an ordinary
 # interactive Claude Code session in tmux, continuing this directory's last
 # conversation, which you attach to.
@@ -54,7 +58,7 @@ set -uo pipefail
 # Answer --help before checking anything: asking how a command works should
 # not require its dependencies to be installed.
 case "${1:-}" in
-  -h|--help) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,51p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 
 ROOT="${PROJECTS_DIR:-$HOME/Projects}"
@@ -67,6 +71,7 @@ export PATH
 
 RC_LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/proj"
 RESIDENT_FILE="${PROJ_RESIDENT_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/proj/resident}"
+CHROME_FILE="${PROJ_CHROME_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/proj/chrome}"
 
 projects() { find "$ROOT" -mindepth 1 -maxdepth 1 -type d -exec test -d '{}/.git' ';' -print \
              | sed "s|^$ROOT/||" | sort; }
@@ -81,6 +86,14 @@ resident_list() {
   sed 's/#.*//' "$RESIDENT_FILE" | awk 'NF { $1=$1; print }'
 }
 is_resident() { resident_list | awk -v n="$1" '$1 == n { found=1 } END { exit !found }'; }
+
+# Browser access is opt-in per project: sessions run with bypassPermissions, and
+# this Chrome is signed in to client accounts. Exact names, as in the resident
+# list. Read at server start, so a change needs that server restarted.
+wants_chrome() { # wants_chrome <name>
+  [ -f "$CHROME_FILE" ] || return 1
+  sed 's/#.*//' "$CHROME_FILE" | awk -v n="$1" '$1 == n { found=1 } END { exit !found }'
+}
 
 # Resident entries that carry their own path: the ones `proj -l` cannot find by
 # walking the projects directory, so it lists them separately.
@@ -296,15 +309,16 @@ enter() {  # enter <session>
 # you, and `--debug-file` is the only place a registration failure shows up --
 # the pane itself cheerfully reports "Ready" while every session creation fails.
 start_rc() { # start_rc <name> <dir> <session>
-  local name="$1" dir="$2" sess="$3" bin log cmd
+  local name="$1" dir="$2" sess="$3" bin log cmd chrome=--no-chrome
   bin=$(command -v claude) || { echo "'claude' is not installed or not on PATH." >&2; return 1; }
   log=$(rc_log "$name")
   mkdir -p "$RC_LOG_DIR" && : > "$log"
+  wants_chrome "$name" && chrome=--chrome
   # --spawn must be explicit. Without it the subcommand asks interactively which
   # spawn mode to use, and a session created detached is never attached, so it
   # waits on that prompt forever while looking perfectly healthy.
-  printf -v cmd '%q remote-control --name %q --spawn same-dir --permission-mode bypassPermissions --debug-file %q --verbose; exec %q -l' \
-    "$bin" "$name" "$log" "${SHELL:-/bin/zsh}"
+  printf -v cmd '%q remote-control --name %q --spawn same-dir --permission-mode bypassPermissions %s --debug-file %q --verbose; exec %q -l' \
+    "$bin" "$name" "$chrome" "$log" "${SHELL:-/bin/zsh}"
   if has_sess "$sess"; then tmux new-window -d -t "=$sess" -c "$dir" "$cmd"
   else                      tmux new-session -d -s "$sess" -c "$dir" "$cmd"; fi
 }
