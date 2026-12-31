@@ -73,7 +73,8 @@ RC_LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/proj"
 RESIDENT_FILE="${PROJ_RESIDENT_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/proj/resident}"
 CHROME_FILE="${PROJ_CHROME_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/proj/chrome}"
 
-projects() { find "$ROOT" -mindepth 1 -maxdepth 1 -type d -exec test -d '{}/.git' ';' -print \
+# -L: a project moved to the external drive is a symlink here.
+projects() { find -L "$ROOT" -mindepth 1 -maxdepth 1 -type d -exec test -d '{}/.git' ';' -print \
              | sed "s|^$ROOT/||" | sort; }
 # tmux treats '.' and ':' as address separators.
 sess_name() { printf '%s' "$1" | tr '.:' '__'; }
