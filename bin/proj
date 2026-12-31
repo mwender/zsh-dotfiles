@@ -341,15 +341,37 @@ rc_url() { # rc_url <name>
   return 1
 }
 
-# A directory Claude Code has never opened gets "Trust <dir>? [y/N]" before
-# the server registers. Nobody is attached to see it, so the server sits there
+# A directory Claude Code has never opened gets a trust question before the
+# server registers. Nobody is attached to see it, so the server sits there
 # alive and unregistered -- including when the LaunchAgent started it. Prints
-# the pane holding the question, if any.
+# the pane holding the question, if any. Claude Code has asked it two ways:
+# "Trust <dir>? [y/N]", and since late 2026 a menu under "Trust this folder?"
+# that ends in "enter to confirm". Both count only at the bottom of the pane.
 trust_pane() { # trust_pane <name>
-  local p
+  local p tail
   for p in $(tmux list-panes -s -t "=$(sess_name "$1")" -F '#{pane_id}' 2>/dev/null); do
-    tmux capture-pane -p -J -t "$p" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -1 \
-      | grep -q '^Trust .*? \[y/N\]' && { printf '%s' "$p"; return 0; }
+    tail=$(tmux capture-pane -p -J -t "$p" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -4)
+    if printf '%s\n' "$tail" | tail -1 | grep -q '^Trust .*? \[y/N\]' || trust_menu "$tail"; then
+      printf '%s' "$p"; return 0
+    fi
+  done
+  return 1
+}
+trust_menu() { # trust_menu <last lines of a pane>
+  printf '%s\n' "$1" | tail -1 | grep -qi 'enter to confirm' \
+    && printf '%s\n' "$1" | grep -q 'Yes, I trust this folder'
+}
+
+# Pass a "yes" on to whichever form the question took. The menu starts on "No,
+# cancel", so move to "Yes" and see it selected before pressing Enter.
+send_trust() { # send_trust <pane>
+  local i tail
+  tail=$(tmux capture-pane -p -J -t "$1" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -4)
+  trust_menu "$tail" || { tmux send-keys -t "$1" y Enter; return; }
+  for i in 1 2 3; do
+    tmux capture-pane -p -J -t "$1" | grep -q '❯ *Yes, I trust this folder' \
+      && { tmux send-keys -t "$1" Enter; return; }
+    tmux send-keys -t "$1" Down; sleep 0.4
   done
   return 1
 }
@@ -370,7 +392,15 @@ ask_trust() { # ask_trust <name> <dir>
   printf '  Sessions there can read, edit and run files, and its .claude settings apply.\n'
   read -r -p "  Trust it? [y/N] " ans
   case "$ans" in
-    [yY]*) tmux send-keys -t "$pane" y Enter ;;
+    [yY]*)
+      send_trust "$pane" || {
+        printf "  Could not select Yes in Claude's trust menu; nothing was accepted.\n" >&2; return 1; }
+      # Let the question clear, or the wait for registration sees it again.
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        trust_pane "$1" >/dev/null || return 0
+        sleep 0.5
+      done
+      printf "  Claude is still asking; run this again: pm %s claude\n" "$1" >&2; return 1 ;;
     *)     printf "  Not trusted; the server is still waiting. Answer later with: pm %s claude\n" "$1"; return 1 ;;
   esac
 }
